@@ -12,8 +12,8 @@ from plotly.subplots import make_subplots
 
 from core.config import DISPLAY_TIMEZONE
 
-UP, DOWN, ACCENT = "#047857", "#b91c1c", "#2563eb"
-PALETTE = ["#2563eb", "#d97706", "#047857", "#7c3aed", "#b91c1c", "#0891b2", "#be185d", "#4b5563"]
+UP, DOWN, ACCENT = "#34d399", "#fb7185", "#4f8cff"
+PALETTE = ["#4f8cff", "#fbbf24", "#34d399", "#a78bfa", "#fb7185", "#22d3ee", "#f472b6", "#94a3b8"]
 
 
 def number(value, digits: int = 2, suffix: str = "", signed: bool = False) -> str:
@@ -74,7 +74,7 @@ def data_status(frames, source: str = "Yahoo Finance") -> None:
 
 
 def _layout(fig: go.Figure, height: int, **extra) -> go.Figure:
-    fig.update_layout(template="plotly_white", height=height, margin=dict(l=8, r=8, t=28, b=8),
+    fig.update_layout(template="plotly_dark", height=height, margin=dict(l=8, r=8, t=28, b=8),
                       legend=dict(orientation="h", y=1.08), hovermode="x unified", **extra)
     return fig
 
@@ -102,7 +102,7 @@ def price_chart(data: pd.DataFrame, symbol: str, levels: dict | None = None) -> 
     fig.add_trace(go.Scatter(x=data.index, y=data["RSI"], name="RSI", line=dict(color=ACCENT, width=1.2),
                              showlegend=False), 3, 1)
     for level in (30, 70):
-        fig.add_hline(y=level, line_color="#cbd5e1", line_width=1, row=3, col=1)
+        fig.add_hline(y=level, line_color="#475569", line_width=1, row=3, col=1)
     fig.update_yaxes(title_text="Vol", row=2, col=1)
     fig.update_yaxes(title_text="RSI", range=[0, 100], row=3, col=1)
     fig.update_xaxes(rangebreaks=[dict(bounds=["sat", "mon"])])
