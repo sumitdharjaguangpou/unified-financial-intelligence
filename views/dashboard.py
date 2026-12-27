@@ -1,0 +1,94 @@
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import streamlit as st
+
+from core import data, movers, news
+from core.config import (CURRENCIES, DISPLAY_TIMEZONE, INDICES, MARKET_CAPS,
+                         UNIVERSES, VOLATILITY)
+from ui import cards, state
+from ui import components as ui
+
+GLOBAL_INDICES = {name: symbol for region, group in INDICES.items() if region != "India"
+                  for name, symbol in group.items()}
+SNAPSHOT = {
+    "India": {**INDICES["India"], "India VIX": VOLATILITY["India VIX"], "USD/INR": CURRENCIES["USD/INR"]},
+    "Global": {**GLOBAL_INDICES, "CBOE VIX": VOLATILITY["CBOE VIX"]},
+}
+GROUPS = [*MARKET_CAPS, "US", "Watchlist"]
+
+
+def _html(markup: str) -> None:
+    st.markdown(markup, unsafe_allow_html=True)
+
+
+def _overview() -> None:
+    every = [s for group in SNAPSHOT.values() for s in group.values()]
+    with st.spinner("Loading markets..."):
+        frames = data.get_many(every, "1mo")
+    for tab, names in zip(st.tabs(list(SNAPSHOT)), SNAPSHOT.values(), strict=True):
+        with tab:
+            _html(cards.index_cards(names, frames))
+    ui.data_status(list(frames.values()))
+    st.caption("Card lines show the past month.")
+
+
+def _universe(group: str) -> list[str]:
+    if group == "Watchlist":
+        return st.session_state["watchlist"]
+    return UNIVERSES["US large caps" if group == "US" else MARKET_CAPS[group]]
+
+
+def _open_stock() -> None:
+    state.set_symbol(st.session_state["dash_open"])
+
+
+def _movers() -> None:
+    st.subheader("Today's movers")
+    left, right = st.columns([3, 1])
+    group = left.radio("Group", GROUPS, horizontal=True, key="dash_group")
+    count = right.radio("Show", [5, 10], horizontal=True, key="dash_count")
+    if group in MARKET_CAPS:
+        st.caption(f"{group}: {MARKET_CAPS[group]} stocks, latest daily bar against the previous close.")
+    elif group == "US":
+        st.caption("A sample of 15 large US stocks.")
+    symbols = _universe(group)
+    if not symbols:
+        st.info("Your watchlist is empty. Add stocks from the Watchlist page.")
+        return
+    with st.spinner("Ranking stocks..."):
+        frames = data.get_many(symbols, "5d")
+        result = movers.rank(frames, symbols, count)
+    if result is None:
+        st.warning("Price data is unavailable right now. Try again in a few minutes.")
+        return
+    _html(cards.breadth(result["advancing"], result["declining"], result["unchanged"]))
+    _html(cards.movers_panels(result["gainers"], result["losers"]))
+    ui.data_status([frames[s] for s in symbols if s in frames])
+    if result["skipped"]:
+        with st.expander(f"{len(result['skipped'])} stocks not ranked (no price for this date)"):
+            st.write(", ".join(s.removesuffix(".NS") for s in result["skipped"]))
+
+    shown = [*result["gainers"]["Symbol"], *result["losers"]["Symbol"]]
+    if shown:
+        left, right = st.columns([3, 1], vertical_alignment="bottom")
+        left.selectbox("Research one of these", shown, index=None, key="dash_open",
+                       on_change=_open_stock, placeholder="Choose a stock")
+        if "stock" in state.PAGES:
+            right.page_link(state.PAGES["stock"], label="Open Stock Research →")
+
+
+def _news() -> None:
+    st.subheader("Headlines")
+    for tab, region in zip(st.tabs(["India", "International"]), ("India", "Global"), strict=True):
+        with tab:
+            ui.news_list(news.get_news(region), 8)
+
+
+def render() -> None:
+    now = datetime.now(ZoneInfo(DISPLAY_TIMEZONE))
+    _html(cards.CSS)
+    _html(cards.hero("Market Dashboard", f"{now:%A, %d %B %Y · %H:%M %Z}"))
+    _overview()
+    _movers()
+    _news()

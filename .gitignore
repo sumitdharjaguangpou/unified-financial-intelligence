@@ -1,0 +1,11 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.streamlit/secrets.toml
+.env
+*.db
+*.sqlite
+watchlist_data.json
+.pytest_cache/
+.ruff_cache/
