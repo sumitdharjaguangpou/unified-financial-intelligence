@@ -86,6 +86,7 @@ def _news() -> None:
 
 
 def render() -> None:
+  ui.render_logo()
     now = datetime.now(ZoneInfo(DISPLAY_TIMEZONE))
     _html(cards.CSS)
     _html(cards.hero("Market Dashboard", f"{now:%A, %d %B %Y · %H:%M %Z}"))
