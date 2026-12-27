@@ -17,49 +17,27 @@ PALETTE = ["#4f8cff", "#fbbf24", "#34d399", "#a78bfa", "#fb7185", "#22d3ee", "#f
 
 
 def render_logo():
-    """Futuristic UFI logo - appears on every page"""
+    """Compact UFI logo - appears on every page"""
     st.markdown("""
     <style>
-    .ufi-top-logo {
-        display: flex;
-        align-items: center;
-        gap: 14px;
-        margin-bottom: 1.5rem;
-        padding-bottom: 0.9rem;
-        border-bottom: 1px solid rgba(148, 163, 184, 0.22);
-    }
-    .ufi-top-logo .text {
-        font-weight: 750;
-        font-size: 1.35rem;
-        letter-spacing: -0.03em;
-        color: #e2e8f0;
-        line-height: 1.1;
-    }
-    .ufi-top-logo .sub {
-        font-size: 0.72rem;
-        color: #94a3b8;
-        letter-spacing: 0.04em;
-        margin-top: 2px;
-    }
+    [data-testid="stMainBlockContainer"] { padding-top: 2.5rem !important; }
+    [data-testid="stElementContainer"]:has([data-testid="stMarkdownContainer"] > style:only-child) { display: none; }
+    .ufi-top-logo { display: flex; align-items: center; gap: 8px; margin: 0; }
+    .ufi-top-logo svg { flex: none; }
+    .ufi-top-logo .text { font-weight: 750; font-size: 1rem; color: #e2e8f0; }
+    .ufi-top-logo .sub { font-size: 0.68rem; color: #94a3b8; letter-spacing: 0.04em; }
     </style>
-
     <div class="ufi-top-logo">
-      <svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg width="28" height="28" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
         <rect width="48" height="48" rx="12" fill="#0B1B33"/>
-        <circle cx="24" cy="24" r="18" stroke="#00F0FF" stroke-width="1.5" opacity="0.8"/>
-        <circle cx="24" cy="24" r="14" stroke="#00F0FF" stroke-width="1" stroke-dasharray="4 3" opacity="0.55"/>
-        <path d="M16 14 V28 C16 32 19 34 24 34 C29 34 32 32 32 28 V14" 
-              stroke="#00F0FF" stroke-width="2.8" stroke-linecap="round" fill="none"/>
-        <circle cx="16" cy="14" r="2.2" fill="#00F0FF"/>
-        <circle cx="32" cy="14" r="2.2" fill="#00F0FF"/>
-        <circle cx="24" cy="34" r="2.5" fill="#00F0FF"/>
-        <path d="M12 24 H8 M40 24 H36" stroke="#00F0FF" stroke-width="1.5" opacity="0.6"/>
-        <path d="M24 8 V4 M24 44 V40" stroke="#00F0FF" stroke-width="1.5" opacity="0.6"/>
+        <circle cx="24" cy="24" r="18" stroke="#00F0FF" stroke-width="2" opacity="0.8"/>
+        <path d="M16 14 V28 C16 32 19 34 24 34 C29 34 32 32 32 28 V14"
+              stroke="#00F0FF" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+        <circle cx="16" cy="14" r="2.8" fill="#00F0FF"/>
+        <circle cx="32" cy="14" r="2.8" fill="#00F0FF"/>
       </svg>
-      <div>
-        <div class="text">UFI</div>
-        <div class="sub">Unified Financial Intelligence</div>
-      </div>
+      <span class="text">UFI</span>
+      <span class="sub">Unified Financial Intelligence</span>
     </div>
     """, unsafe_allow_html=True)
 
