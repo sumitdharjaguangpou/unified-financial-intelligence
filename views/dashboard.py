@@ -5,8 +5,8 @@ import streamlit as st
 
 from core import data, movers, news
 from core.config import (CURRENCIES, DISPLAY_TIMEZONE, INDICES, MARKET_CAPS,
-                         UNIVERSES, VOLATILITY)
-from ui import cards, state
+                         SECTORS, UNIVERSES, VOLATILITY)
+from ui import cards, state, today
 from ui import components as ui
 
 GLOBAL_INDICES = {name: symbol for region, group in INDICES.items() if region != "India"
@@ -16,10 +16,49 @@ SNAPSHOT = {
     "Global": {**GLOBAL_INDICES, "CBOE VIX": VOLATILITY["CBOE VIX"]},
 }
 GROUPS = [*MARKET_CAPS, "US", "Watchlist"]
+SECTOR_GROUPS = {"India": SECTORS["India (NSE sector indices)"],
+                 "US": SECTORS["US (SPDR sector ETFs)"]}
+WATCHLIST_LIMIT = 12
 
 
 def _html(markup: str) -> None:
     st.markdown(markup, unsafe_allow_html=True)
+
+
+def _market_badges(now: datetime) -> None:
+    symbols = [market[0] for market in today.MARKETS.values()]
+    _html(today.badges(now, data.get_many(symbols, "5d")))
+    st.caption("Status uses regular trading hours; special sessions are not covered.")
+
+
+def _watchlist() -> None:
+    st.subheader("My watchlist")
+    symbols = st.session_state["watchlist"]
+    if not symbols:
+        st.info("Your watchlist is empty. Add stocks from the Watchlist page.")
+        return
+    shown = symbols[:WATCHLIST_LIMIT]
+    with st.spinner("Loading your stocks..."):
+        frames = data.get_many(shown, "1mo")
+    _html(cards.index_cards({s.removesuffix(".NS"): s for s in shown}, frames))
+    ui.data_status(list(frames.values()))
+    if len(symbols) > len(shown):
+        st.caption(f"Showing {len(shown)} of {len(symbols)}. See the Watchlist page for all.")
+
+
+def _sectors() -> None:
+    st.subheader("Sector performance")
+    for tab, sectors in zip(st.tabs(list(SECTOR_GROUPS)), SECTOR_GROUPS.values(), strict=True):
+        with tab:
+            frames = data.get_many(list(sectors.values()), "5d")
+            rows, latest, missing = today.sector_changes(sectors, frames)
+            if not rows:
+                st.warning("Sector data is unavailable right now.")
+                continue
+            _html(today.sector_bars(rows))
+            st.caption(f"Change from the previous close, {latest:%d %b %Y}. Delayed data from Yahoo Finance.")
+            if missing:
+                st.caption("Unavailable: " + ", ".join(missing))
 
 
 def _overview() -> None:
@@ -89,7 +128,11 @@ def render() -> None:
     ui.render_logo()
     now = datetime.now(ZoneInfo(DISPLAY_TIMEZONE))
     _html(cards.CSS)
+    _html(today.CSS)
     _html(cards.hero("Market Dashboard", f"{now:%A, %d %B %Y · %H:%M %Z}"))
+    _market_badges(now)
+    _watchlist()
     _overview()
+    _sectors()
     _movers()
     _news()
