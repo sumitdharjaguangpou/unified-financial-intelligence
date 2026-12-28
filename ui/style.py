@@ -87,10 +87,38 @@ h2 { font-size:1.25rem !important; } h3 { font-size:1.08rem !important; } h4 { f
 ::-webkit-scrollbar { width:9px; height:9px; }
 ::-webkit-scrollbar-thumb { background:rgba(125,160,255,.28); border-radius:9px; }
 
+/* Phones. The .stApp prefix lets these win over page CSS added later (ui/today.py). */
 @media (max-width:700px) {
-  [data-testid="stMainBlockContainer"] { padding:3rem .8rem 1.5rem; }
+  .stApp [data-testid="stMainBlockContainer"] { padding:3.5rem .8rem calc(1.5rem + env(safe-area-inset-bottom, 0px)); }
   h1 { font-size:1.45rem !important; }
+  [data-testid="stMetric"] { padding:.5rem .6rem; }
   [data-testid="stMetricValue"] { font-size:1.05rem; }
+
+  /* Tabs swipe sideways instead of squashing */
+  [data-baseweb="tab-list"] { overflow-x:auto; scrollbar-width:none; }
+  [data-baseweb="tab"] { flex:0 0 auto; min-height:44px; }
+
+  /* Finger-sized controls; 16px text stops iOS zooming into fields */
+  .stApp .stButton button, .stApp .stDownloadButton button, .stApp .stFormSubmitButton button { min-height:44px; }
+  [data-testid="stRadio"] [role="radiogroup"] { flex-wrap:wrap; row-gap:.2rem; }
+  [data-testid="stRadio"] [role="radiogroup"] label { min-height:36px; align-items:center; }
+  .stApp input, .stApp textarea { font-size:16px; }
+
+  /* Readable text on the compact dashboard */
+  .stApp .d-name, .stApp .d-chg, .stApp .d-legend, .stApp .t-badge { font-size:.75rem; }
+  .stApp .d-row, .stApp .t-row { font-size:.82rem; }
+  .stApp .t-row { grid-template-columns:minmax(0,96px) minmax(0,1fr) 58px; gap:.4rem; }
+}
+/* Number cards two per row (Streamlit stacks columns below 640px) */
+@media (max-width:640px) {
+  [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) { gap:.5rem; }
+  [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) > [data-testid="stColumn"] {
+    min-width:calc(50% - .25rem) !important; flex:1 1 calc(50% - .25rem) !important;
+  }
+}
+/* Touch screens: no hover lift, which sticks after a tap */
+@media (hover:none) {
+  [data-testid="stMetric"]:hover, .news-card:hover { transform:none; }
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
 </style>"""
