@@ -6,6 +6,10 @@ import streamlit as st
 st.set_page_config(page_title="Unified Financial Intelligence", page_icon="🌐",
                    layout="wide", initial_sidebar_state="auto")
 
+from ui import splash  # noqa: E402
+
+splash.show()  # first, so it covers the page while the rest loads
+
 from core.symbols import resolve  # noqa: E402
 from ui import state, style  # noqa: E402
 from views import (  # noqa: E402
