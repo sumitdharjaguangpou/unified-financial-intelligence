@@ -1,5 +1,5 @@
 import json
-from urllib.parse import urlparse
+from ui import logo
 
 import pandas as pd
 import streamlit as st
@@ -185,8 +185,7 @@ def render() -> None:
     currency = info.get("currency") or ""
 
     left, right = st.columns([4, 1], vertical_alignment="center")
-    website = info.get("website") or ""
-    domain = urlparse(website).hostname
+    domain = logo.domain_for(symbol, info)
     if domain:
         left.image(f"https://www.google.com/s2/favicons?domain={domain}&sz=128", width=48)
     else:
