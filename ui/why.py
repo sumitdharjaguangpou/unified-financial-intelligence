@@ -17,6 +17,7 @@ from core import ai, data, news
 from core.config import UNIVERSES
 from ui import components as ui
 from ui import today
+from ui import logo
 
 INDIA_SECTORS = {"Technology": "^CNXIT", "Healthcare": "^CNXPHARMA", "Energy": "^CNXENERGY",
                  "Consumer Defensive": "^CNXFMCG", "Real Estate": "^CNXREALTY"}
@@ -129,7 +130,7 @@ def section() -> None:
             st.warning("Price data is unavailable for this stock right now.")
             return
         headlines = recent_headlines(news.company_news(name), values["date"])
-
+    st.markdown(logo.header(info, name), unsafe_allow_html=True)
     ratio = values["volume_ratio"]
     ui.metrics([
         (f"{symbol.removesuffix('.NS')} today", _percent(values["change"])),
