@@ -6,7 +6,7 @@ import streamlit as st
 from core import data, movers, news
 from core.config import (CURRENCIES, DISPLAY_TIMEZONE, INDICES, MARKET_CAPS,
                          SECTORS, UNIVERSES, VOLATILITY)
-from ui import cards, state, today, why
+from ui import cards, galaxy, state, today, why
 from ui import components as ui
 
 GLOBAL_INDICES = {name: symbol for region, group in INDICES.items() if region != "India"
@@ -136,4 +136,5 @@ def render() -> None:
     _sectors()
     _movers()
     why.section()
+    galaxy.section()
     _news()
