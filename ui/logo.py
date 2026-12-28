@@ -1,21 +1,22 @@
-"""Company logo beside its name, with initials when no website is known."""
-from __future__ import annotations
+"""Company website domains for logos, so popular stocks don't depend on Yahoo."""
 
-import html
-from urllib.parse import quote, urlparse
+DOMAINS = {
+    "RELIANCE": "ril.com", "TCS": "tcs.com", "INFY": "infosys.com",
+    "HDFCBANK": "hdfcbank.com", "ICICIBANK": "icicibank.com", "SBIN": "sbi.co.in",
+    "BHARTIARTL": "airtel.in", "ITC": "itcportal.com", "LT": "larsentoubro.com",
+    "WIPRO": "wipro.com", "HCLTECH": "hcltech.com", "AXISBANK": "axisbank.com",
+    "KOTAKBANK": "kotak.com", "MARUTI": "marutisuzuki.com", "ASIANPAINT": "asianpaints.com",
+    "TITAN": "titancompany.in", "SUNPHARMA": "sunpharma.com", "TATASTEEL": "tatasteel.com",
+    "TECHM": "techmahindra.com", "HINDUNILVR": "hul.co.in", "M&M": "mahindra.com",
+    "NTPC": "ntpc.co.in", "ONGC": "ongcindia.com", "CIPLA": "cipla.com",
+    "AAPL": "apple.com", "MSFT": "microsoft.com", "GOOGL": "google.com",
+    "AMZN": "amazon.com", "NVDA": "nvidia.com", "META": "meta.com", "TSLA": "tesla.com",
+}
 
 
-def header(info: dict, name: str) -> str:
-    website = str(info.get("website") or "")
-    domain = (urlparse(website if "//" in website else "//" + website).hostname or "").removeprefix("www.")
-    box = ("width:40px;height:40px;border-radius:10px;flex:none;display:flex;"
-           "align-items:center;justify-content:center;")
-    if "." in domain:
-        icon = (f'<span style="{box}background:#fff"><img alt="" width="30" height="30" '
-                f'src="https://www.google.com/s2/favicons?domain={quote(domain)}&amp;sz=128"></span>')
-    else:
-        initials = "".join(word[0] for word in name.split()[:2]).upper() or "?"
-        icon = (f'<span style="{box}background:#1e293b;color:#e2e8f0;font-weight:700">'
-                f'{html.escape(initials)}</span>')
-    return (f'<div style="display:flex;align-items:center;gap:10px;margin:.2rem 0 .5rem">{icon}'
-            f'<span style="font-weight:700;font-size:1.15rem;color:#f1f5ff">{html.escape(name)}</span></div>')
+def domain_for(symbol: str, info: dict) -> str | None:
+    known = DOMAINS.get(symbol.removesuffix(".NS").removesuffix(".BO"))
+    if known:
+        return known
+    website = info.get("website") or ""
+    return website.split("//")[-1].split("/")[0] or None
