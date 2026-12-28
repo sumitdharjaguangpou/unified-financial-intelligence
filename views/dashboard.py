@@ -135,7 +135,6 @@ def render() -> None:
     _overview()
     _sectors()
     _movers()
-
     _why.section()
-  _galaxy.section()
+     galaxy.section()
     _news()
