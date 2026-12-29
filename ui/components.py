@@ -47,13 +47,34 @@ def number(value, digits: int = 2, suffix: str = "", signed: bool = False) -> st
     return f"{value:{'+' if signed else ''},.{digits}f}{suffix}"
 
 
-def money(value) -> str:
+def _indian(value: float, digits: int = 0) -> str:
+    """Indian digit grouping: 1234567 -> 12,34,567."""
+    whole, _, fraction = f"{abs(value):.{digits}f}".partition(".")
+    head, tail = whole[:-3], whole[-3:]
+    groups = []
+    while head:
+        groups.insert(0, head[-2:])
+        head = head[:-2]
+    text = ",".join([*groups, tail]) + (f".{fraction}" if fraction else "")
+    return f"-{text}" if value < 0 else text
+
+
+def money(value, currency: str | None = None) -> str:
+    """Rupees in crore / lakh; other currencies in trillion / billion / million."""
     if value is None or pd.isna(value):
         return "N/A"
+    sign, size = "-" if value < 0 else "", abs(value)
+    if currency == "INR":
+        if size >= 1e7:
+            return f"{sign}₹{_indian(size / 1e7, 0 if size >= 1e9 else 2)} Cr"
+        if size >= 1e5:
+            return f"{sign}₹{size / 1e5:,.2f} L"
+        return f"{sign}₹{_indian(size)}"
+    symbol = {"USD": "$", "EUR": "€", "GBP": "£", None: ""}.get(currency, f"{currency} ")
     for limit, suffix in ((1e12, "T"), (1e9, "B"), (1e6, "M")):
-        if abs(value) >= limit:
-            return f"{value / limit:,.2f}{suffix}"
-    return f"{value:,.0f}"
+        if size >= limit:
+            return f"{sign}{symbol}{size / limit:,.2f}{suffix}"
+    return f"{sign}{symbol}{size:,.0f}"
 
 
 def metrics(items: list[tuple], per_row: int = 4) -> None:
