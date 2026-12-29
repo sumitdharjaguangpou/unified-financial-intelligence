@@ -58,7 +58,7 @@ def _editor() -> pd.DataFrame:
 
 def render() -> None:
     st.title("Portfolio")
-    st.caption("Kept for this browser session only. Export the CSV to keep it.")
+    st.caption("Saved in this browser on this device. Export a CSV as a backup or to move it.")
     edited = _editor()
     holdings, problems = portfolio.clean_holdings(edited)
     for message in [*problems, *st.session_state.pop("pf_problems", [])]:
