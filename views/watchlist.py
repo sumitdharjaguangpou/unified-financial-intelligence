@@ -28,7 +28,7 @@ def _open() -> None:
 
 def render() -> None:
     st.title("Watchlist")
-    st.caption("Kept for this browser session only. Export it to keep it, import it to restore.")
+    st.caption("Saved in this browser on this device. Export a CSV as a backup or to move it.")
     st.text_input("Add tickers or company names", key="watch_add", on_change=_add, placeholder="INFY.NS, AAPL")
     st.file_uploader("Import CSV", type="csv", key="watch_file", on_change=_import)
     symbols = st.session_state["watchlist"]
