@@ -11,7 +11,7 @@ from ui import splash  # noqa: E402
 splash.show()  # first, so it covers the page while the rest loads
 
 from core.symbols import resolve  # noqa: E402
-from ui import state, style  # noqa: E402
+from ui import state, storage, style  # noqa: E402
 from views import (  # noqa: E402
     ai_intel, backtest, compare, crypto, dashboard, economy, events, filings,
     markets, news, portfolio, screener, status, stock, watchlist,
@@ -83,5 +83,7 @@ try:
 except Exception:  # last line of defence: one broken page must not take down the app
     logger.exception("Page failed: %s", current.title)
     st.error("This page hit an unexpected error. The other pages still work; see the logs for details.")
+
+storage.sync()  # after the page, so its changes are saved
 
 st.caption("Unified Financial Intelligence · Data may be delayed or incomplete · Research and education only, not investment advice.")
