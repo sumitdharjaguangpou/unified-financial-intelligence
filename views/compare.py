@@ -62,8 +62,14 @@ def render() -> None:
     info = {s: data.get_info(s) for s in found}
     table = pd.DataFrame({s: research.fundamentals(info[s]) for s in found})
     money_rows = ["Market cap", "Revenue", "Net income"]
+    def cell(symbol: str, name: str, value) -> str:
+        if name not in money_rows:
+            return ui.number(value)
+        key = "currency" if name == "Market cap" else "financialCurrency"
+        return ui.money(value, info[symbol].get(key) or info[symbol].get("currency"))
+
     shown = pd.DataFrame(
-        {s: [ui.money(v) if i in money_rows else ui.number(v) for i, v in table[s].items()] for s in table},
+        {s: [cell(s, i, v) for i, v in table[s].items()] for s in table},
         index=table.index,
     )
     st.dataframe(shown, width="stretch")
