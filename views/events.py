@@ -4,6 +4,7 @@ GFI Financial Events Calendar: earnings and IPOs (Finnhub).
 
 import logging
 from datetime import date, timedelta
+from core.event_providers import get_earnings_calendar
 
 import pandas as pd
 import plotly.express as px
@@ -77,14 +78,15 @@ def _to_frame(events, columns):
     frame["date"] = pd.to_datetime(frame["date"], errors="coerce")
     return frame
 
-
+# ==========================================
 def fetch_earnings_calendar(api_key, start_date, end_date):
-    if not api_key:
-        return pd.DataFrame()
-    params = {"from": start_date, "to": end_date, "international": "true"}
-    result = _safe_get("calendar/earnings", params, api_key) or {}
-    return _to_frame(result.get("earningsCalendar"), EARNINGS_COLUMNS)
 
+    data, provider, error = get_earnings_calendar(
+        start_date,
+        end_date
+    )
+
+    return data, provider, error
 
 def fetch_ipo_calendar(api_key, start_date, end_date):
     if not api_key:
@@ -150,7 +152,7 @@ def _daily_chart(data, colour):
         return
     figure = px.bar(counts, x="date", y="Events", color=colour, labels={"date": ""})
     figure.update_layout(
-        template="plotly_white", height=300,
+        template="plotly_dark", height=300,
         margin=dict(l=10, r=10, t=10, b=10), legend_title_text="",
     )
     st.plotly_chart(figure, width="stretch")
@@ -180,88 +182,251 @@ def _render_company(api_key, symbols):
             st.info("No EPS history available for this company.")
 
 
+
+#render_earnings_calendar, render_ipo_calendar, render_events_calendar
 def render_earnings_calendar(api_key, start_date, end_date):
+
     st.subheader("📊 Company Earnings Calendar")
 
-    raw = fetch_earnings_calendar(api_key, start_date, end_date)
-    if raw.empty:
-        st.info("No earnings events to show for the selected period.")
+    # Fetch earnings data using the multi-provider engine
+    raw, provider, error = fetch_earnings_calendar(
+        api_key,
+        start_date,
+        end_date
+    )
+
+    # Handle provider errors
+    if error:
+
+        st.error(error)
+
+        st.warning(
+            "Both primary and backup earnings providers "
+            "could not supply usable data."
+        )
+
         return
+
+    # Show active data provider
+    st.caption(f"📡 Earnings data provider: {provider}")
+
+    # Handle empty results
+    if raw.empty:
+
+        st.info(
+            f"No earnings events found between "
+            f"{start_date} and {end_date}."
+        )
+
+        return
+
     if len(raw) >= 1500:
-        st.warning("The result may be cut off. Choose a shorter date range.")
 
-    data = enrich_earnings(raw).sort_values(["date", "symbol"])
+        st.warning(
+            "The result may be cut off. "
+            "Choose a shorter date range."
+        )
 
+    # Enrich and sort data
+    data = enrich_earnings(raw).sort_values(
+        ["date", "symbol"]
+    )
+
+    # Filters
     c1, c2, c3 = st.columns([2, 1, 1])
-    search = c1.text_input("Symbols (comma separated)", placeholder="AAPL, MSFT, NVDA",
-                           key="events_search")
-    sessions = c2.multiselect("Announcement time", sorted(data["session"].unique()),
-                              key="events_session")
-    results = c3.multiselect("Result", sorted(data["result"].unique()), key="events_result")
 
-    terms = [t.strip().upper() for t in search.split(",") if t.strip()]
+    search = c1.text_input(
+        "Symbols (comma separated)",
+        placeholder="AAPL, MSFT, NVDA",
+        key="events_search"
+    )
+
+    sessions = c2.multiselect(
+        "Announcement time",
+        sorted(data["session"].unique()),
+        key="events_session"
+    )
+
+    results = c3.multiselect(
+        "Result",
+        sorted(data["result"].unique()),
+        key="events_result"
+    )
+
+    # Apply symbol filter
+    terms = [
+        t.strip().upper()
+        for t in search.split(",")
+        if t.strip()
+    ]
+
     if terms:
+
         symbols = data["symbol"].astype(str).str.upper()
-        data = data[symbols.apply(lambda s: any(s == t or s.startswith(f"{t}.") for t in terms))]
+
+        data = data[
+            symbols.apply(
+                lambda s: any(
+                    s == t or s.startswith(f"{t}.")
+                    for t in terms
+                )
+            )
+        ]
+
+    # Apply session filter
     if sessions:
         data = data[data["session"].isin(sessions)]
+
+    # Apply result filter
     if results:
         data = data[data["result"].isin(results)]
+
     if data.empty:
+
         st.warning("No matching earnings events found.")
+
         return
 
+    # Metrics
     beats = int((data["result"] == "Beat").sum())
+
     misses = int((data["result"] == "Miss").sum())
-    compared = beats + misses + int((data["result"] == "In line").sum())
+
+    compared = (
+        beats
+        + misses
+        + int((data["result"] == "In line").sum())
+    )
+
     _metric_row([
         ("Events", f"{len(data):,}", "Events matching your filters"),
-        ("Today", f"{int((data['date'].dt.date == date.today()).sum()):,}", "Scheduled today"),
+
+        (
+            "Today",
+            f"{int((data['date'].dt.date == date.today()).sum()):,}",
+            "Scheduled today"
+        ),
+
         ("Beats", f"{beats:,}", "Actual EPS above estimate"),
+
         ("Misses", f"{misses:,}", "Actual EPS below estimate"),
-        ("Beat rate", f"{beats / compared:.0%}" if compared else "N/A",
-         "Share of reports that had an estimate"),
+
+        (
+            "Beat rate",
+            f"{beats / compared:.0%}" if compared else "N/A",
+            "Share of reports that had an estimate"
+        ),
     ])
 
+    # Daily chart
     _daily_chart(data, "session")
 
+    # EPS surprises
     surprises = data.dropna(subset=["epsSurprise"])
+
     if not surprises.empty:
+
         left, right = st.columns(2)
+
         for column, title, subset in (
-            (left, "Biggest positive surprises",
-             surprises[surprises["epsSurprise"] > 0].nlargest(5, "epsSurprise")),
-            (right, "Biggest negative surprises",
-             surprises[surprises["epsSurprise"] < 0].nsmallest(5, "epsSurprise")),
+
+            (
+                left,
+                "Biggest positive surprises",
+                surprises[
+                    surprises["epsSurprise"] > 0
+                ].nlargest(5, "epsSurprise")
+            ),
+
+            (
+                right,
+                "Biggest negative surprises",
+                surprises[
+                    surprises["epsSurprise"] < 0
+                ].nsmallest(5, "epsSurprise")
+            ),
+
         ):
+
             column.markdown(f"**{title}**")
-            table = subset[["symbol", "epsEstimate", "epsActual", "epsSurprise"]].copy()
-            table.columns = ["Symbol", "Estimate", "Actual", "Surprise %"]
-            column.dataframe(table.round(2), width="stretch", hide_index=True)
-        st.caption("Very small estimates can produce very large percentage surprises.")
 
+            table = subset[
+                [
+                    "symbol",
+                    "epsEstimate",
+                    "epsActual",
+                    "epsSurprise"
+                ]
+            ].copy()
+
+            table.columns = [
+                "Symbol",
+                "Estimate",
+                "Actual",
+                "Surprise %"
+            ]
+
+            column.dataframe(
+                table.round(2),
+                width="stretch",
+                hide_index=True
+            )
+
+        st.caption(
+            "Very small estimates can produce very large percentage surprises."
+        )
+
+    # Earnings table
     display = pd.DataFrame({
+
         "Date": data["date"].dt.strftime("%d %b %Y"),
+
         "Symbol": data["symbol"],
+
         "Announcement Time": data["session"],
+
         "Result": data["result"],
-        "Estimated EPS": pd.to_numeric(data["epsEstimate"], errors="coerce").round(2),
-        "Actual EPS": pd.to_numeric(data["epsActual"], errors="coerce").round(2),
+
+        "Estimated EPS": pd.to_numeric(
+            data["epsEstimate"],
+            errors="coerce"
+        ).round(2),
+
+        "Actual EPS": pd.to_numeric(
+            data["epsActual"],
+            errors="coerce"
+        ).round(2),
+
         "EPS Surprise %": data["epsSurprise"].round(1),
+
         "Estimated Revenue": data["revenueEstimate"].map(_compact),
+
         "Actual Revenue": data["revenueActual"].map(_compact),
+
         "Revenue Surprise %": data["revenueSurprise"].round(1),
+
     })
-    st.dataframe(display, width="stretch", hide_index=True)
 
-    _render_company(api_key, sorted(data["symbol"].dropna().astype(str).unique()))
+    st.dataframe(
+        display,
+        width="stretch",
+        hide_index=True
+    )
 
+    # Company lookup
+    _render_company(
+        api_key,
+        sorted(data["symbol"].dropna().astype(str).unique())
+    )
+
+    # CSV download
     st.download_button(
         "⬇️ Download Earnings Calendar",
         data=data.to_csv(index=False).encode("utf-8"),
         file_name="gfi_earnings_calendar.csv",
         mime="text/csv",
     )
+
 
 
 # ==========================================
@@ -326,50 +491,153 @@ def render_ipo_calendar(api_key, start_date, end_date):
 # ==========================================
 # MAIN
 # ==========================================
+# ==========================================
+# MAIN
+# ==========================================
 
 def render_events_calendar():
+
     st.title("📅 Global Financial Events Calendar")
-    st.caption("Earnings results, surprises and initial public offerings.")
-
-    api_key = get_finnhub_key()
-    if not api_key:
-        st.warning(
-            "Finnhub API key is not configured. Add FINNHUB_API_KEY to "
-            "Streamlit Secrets to activate the calendar."
-        )
-        st.markdown("Get an API key from the [Finnhub website](https://finnhub.io/).")
-        return
-
-    today = date.today()
-    ranges = {
-        "Next 30 days": (today, today + timedelta(days=30)),
-        "Today": (today, today),
-        "Next 7 days": (today, today + timedelta(days=7)),
-        "Last 7 days": (today - timedelta(days=7), today),
-        "Custom": None,
-    }
-    choice = st.radio("Period", list(ranges), horizontal=True, key="events_range")
-
-    if ranges[choice]:
-        start_date, end_date = ranges[choice]
-    else:
-        col1, col2 = st.columns(2)
-        start_date = col1.date_input("Start Date", value=today, key="events_start_date")
-        end_date = col2.date_input("End Date", value=today + timedelta(days=30),
-                                   key="events_end_date")
-        if start_date > end_date:
-            st.error("Start date cannot be after end date.")
-            return
-
-    st.caption(f"Showing {start_date:%d %b %Y} to {end_date:%d %b %Y}")
-
-    earnings_tab, ipo_tab = st.tabs(["📊 Earnings Calendar", "🚀 IPO Calendar"])
-    with earnings_tab:
-        render_earnings_calendar(api_key, start_date.isoformat(), end_date.isoformat())
-    with ipo_tab:
-        render_ipo_calendar(api_key, start_date.isoformat(), end_date.isoformat())
 
     st.caption(
-        "Data source: Finnhub. Coverage and API limits depend on your subscription. "
-        "Dates and estimates may change. Not investment advice."
+        "Earnings results, surprises and initial public offerings."
+    )
+
+    # --------------------------------------
+    # API KEY CHECK
+    # --------------------------------------
+
+    finnhub_key = get_finnhub_key()
+
+    try:
+        alpha_key = str(
+            st.secrets.get("ALPHA_VANTAGE_API_KEY", "")
+        ).strip()
+    except Exception:
+        alpha_key = ""
+
+    if not finnhub_key and not alpha_key:
+
+        st.warning(
+            "No earnings calendar API keys are configured. "
+            "Add either FINNHUB_API_KEY or "
+            "ALPHA_VANTAGE_API_KEY to Streamlit Secrets."
+        )
+
+        return
+
+    api_key = finnhub_key
+
+    # --------------------------------------
+    # DATE RANGE
+    # --------------------------------------
+
+    today = date.today()
+
+    ranges = {
+        "Next 30 days": (
+            today,
+            today + timedelta(days=30)
+        ),
+
+        "Today": (
+            today,
+            today
+        ),
+
+        "Next 7 days": (
+            today,
+            today + timedelta(days=7)
+        ),
+
+        "Last 7 days": (
+            today - timedelta(days=7),
+            today
+        ),
+
+        "Custom": None,
+    }
+
+    choice = st.radio(
+        "Period",
+        list(ranges),
+        horizontal=True,
+        key="events_range"
+    )
+
+    if ranges[choice]:
+
+        start_date, end_date = ranges[choice]
+
+    else:
+
+        col1, col2 = st.columns(2)
+
+        start_date = col1.date_input(
+            "Start Date",
+            value=today,
+            key="events_start_date"
+        )
+
+        end_date = col2.date_input(
+            "End Date",
+            value=today + timedelta(days=30),
+            key="events_end_date"
+        )
+
+        if start_date > end_date:
+
+            st.error("Start date cannot be after end date.")
+
+            return
+
+    st.caption(
+        f"Showing {start_date:%d %b %Y} "
+        f"to {end_date:%d %b %Y}"
+    )
+
+    # --------------------------------------
+    # CALENDAR TABS
+    # --------------------------------------
+
+    earnings_tab, ipo_tab = st.tabs([
+        "📊 Earnings Calendar",
+        "🚀 IPO Calendar"
+    ])
+
+    with earnings_tab:
+
+        render_earnings_calendar(
+            api_key,
+            start_date.isoformat(),
+            end_date.isoformat()
+        )
+
+    with ipo_tab:
+
+        if finnhub_key:
+
+            render_ipo_calendar(
+                api_key,
+                start_date.isoformat(),
+                end_date.isoformat()
+            )
+
+        else:
+
+            st.info(
+                "The IPO calendar currently requires a valid "
+                "FINNHUB_API_KEY. Your Alpha Vantage key "
+                "only activates the earnings calendar backup."
+            )
+
+    # --------------------------------------
+    # FOOTER
+    # --------------------------------------
+
+    st.caption(
+        "Earnings data: Finnhub / Alpha Vantage. "
+        "IPO data: Finnhub. Coverage and API limits depend "
+        "on provider subscriptions. Data may be delayed or "
+        "incomplete. Research and education only, not investment advice."
     )
