@@ -17,9 +17,12 @@ def _pick() -> None:
     state.set_symbol(st.session_state["stock_pick"])
 
 
-def _fmt_fundamental(name: str, value) -> str:
-    if name in ("Market cap", "Revenue", "Net income"):
-        return ui.money(value)
+def _fmt_fundamental(name: str, value, info: dict) -> str:
+    if name == "Market cap":
+        return ui.money(value, info.get("currency"))
+    if name in ("Revenue", "Net income"):
+        # Some Indian companies (Infosys, for one) report results in US dollars.
+        return ui.money(value, info.get("financialCurrency") or info.get("currency"))
     return ui.number(value)
 
 
@@ -110,12 +113,14 @@ def _fundamentals(symbol, info):
     if not info:
         st.warning("Company fundamentals are unavailable for this ticker.")
         return
-    ui.metrics([(k, _fmt_fundamental(k, v)) for k, v in research.fundamentals(info).items()])
+    ui.metrics([(k, _fmt_fundamental(k, v, info)) for k, v in research.fundamentals(info).items()])
     st.caption("Provider-reported snapshot from Yahoo Finance; reporting dates vary.")
     statements = data.get_statements(symbol)
     if not statements:
         st.info("Annual statements are unavailable.")
         return
+    reported = info.get("financialCurrency") or info.get("currency")
+    scale, unit = (1e7, "₹ crore") if reported == "INR" else (1e6, f"{reported or 'reporting currency'} million")
     income = statements.get("Income statement")
     if income is not None:
         rows = [r for r in ("Total Revenue", "Net Income") if r in income.index]
@@ -123,12 +128,18 @@ def _fundamentals(symbol, info):
             trend = income.loc[rows].T.sort_index()
             trend.index = [str(getattr(c, "year", c)) for c in trend.index]
             st.markdown("#### Revenue and net income")
-            st.bar_chart(trend, stack=False, height=260)
+            st.bar_chart(trend.apply(pd.to_numeric, errors="coerce") / scale, stack=False, height=260, y_label=unit)
     name = st.radio("Statement", list(statements), horizontal=True)
     table = statements[name].copy()
     table.columns = [str(getattr(c, "date", lambda c=c: c)()) for c in table.columns]
-    st.dataframe(table, width="stretch")
-    st.caption(f"Annual, in {info.get('financialCurrency') or 'reporting currency'}.")
+    table = table.apply(pd.to_numeric, errors="coerce").astype(float)
+    # Per-share figures, share counts and tax rates are not amounts of money.
+    amounts = ~table.index.astype(str).str.contains("EPS|Shares|Share Issued|Tax Rate")
+    table.loc[amounts] = table.loc[amounts] / scale
+    indian = reported == "INR"
+    st.dataframe(table.style.format(lambda v: "N/A" if pd.isna(v) else
+                                    (ui._indian(v, 2) if indian else f"{v:,.2f}")), width="stretch")
+    st.caption(f"Annual. Amounts in {unit}; per-share figures, share counts and tax rates are unscaled.")
 
 
 def _report(symbol, info, tech, perf, beta, headlines):
@@ -199,7 +210,7 @@ def render() -> None:
     snap = data.snapshot(history)
     ui.metrics([
         ("Last close", ui.number(snap["price"]), None if snap["change"] is None else f"{snap['change']:+.2f}%"),
-        ("Market cap", ui.money(info.get("marketCap"))),
+        ("Market cap", ui.money(info.get("marketCap"), info.get("currency"))),
         ("P/E", ui.number(info.get("trailingPE"))),
         ("52-week range", f"{history['Low'].tail(252).min():,.0f} - {history['High'].tail(252).max():,.0f}"),
     ])
