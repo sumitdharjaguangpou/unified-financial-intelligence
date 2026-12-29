@@ -89,8 +89,8 @@ def render() -> None:
     value, cost = valued["Value"].sum(), valued["Cost"].sum()
     mix = portfolio.concentration(valued["Weight %"])
     ui.metrics([
-        (f"Value ({base})", ui.money(value)), (f"Cost ({base})", ui.money(cost)),
-        ("Unrealised P&L", ui.money(value - cost), f"{(value / cost - 1) * 100:+.2f}%" if cost else None),
+        (f"Value ({base})", ui.money(value, base)), (f"Cost ({base})", ui.money(cost, base)),
+        ("Unrealised P&L", ui.money(value - cost, base), f"{(value / cost - 1) * 100:+.2f}%" if cost else None),
         ("Effective holdings", ui.number(mix["effective_holdings"], 1), None, "1 / sum of squared weights"),
     ])
     st.caption("Cost is converted at today's exchange rate, so P&L excludes currency gains or losses since purchase.")
